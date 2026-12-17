@@ -1,0 +1,1459 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semantic Grid</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; background: #ecebe7; overflow: hidden; }
+  canvas { display: block; }
+  /* ---------- library ---------- */
+  #libBtn { position: fixed; display: none; font: bold 11px Helvetica, Arial, sans-serif; letter-spacing: .08em;
+            background: #111; color: #ecebe7; border: 0; padding: 7px 12px; cursor: pointer; z-index: 5; }
+  #libBtn.show { display: block; }
+  #lib { position: fixed; inset: 0; background: #ecebe7; overflow-y: auto; display: none; z-index: 10;
+         font-family: Helvetica, Arial, sans-serif; color: #111; }
+  #lib.open { display: block; }
+  #libBar { position: sticky; top: 0; z-index: 3; background: #ecebe7; padding: 22px 48px 14px;
+            display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; border-bottom: 1px solid #cfcdc7; }
+  #libBar .grp { display: flex; align-items: baseline; gap: 10px; }
+  #libBar .op { color: #7d7b76; font-size: 15px; margin: 0 2px 0 6px; }
+  #libBar button { font: 12px Menlo, monospace; background: none; border: 0; padding: 2px 0; color: #7d7b76; cursor: pointer; }
+  #libBar button.theme { font: bold 13px Helvetica, Arial, sans-serif; letter-spacing: .06em; color: #111; }
+  #libBar button:hover { color: #111; }
+  #libBar button.on { color: #111; text-decoration: underline; text-underline-offset: 5px; }
+  #libBar .right { margin-left: auto; display: flex; gap: 18px; }
+  #libBar .right button { font: bold 11px Helvetica, Arial, sans-serif; letter-spacing: .08em; color: #111; }
+  #libHead { margin: 26px 48px 0; display: flex; align-items: baseline; gap: 16px; min-height: 30px; }
+  #libHead .w { font-size: 26px; }
+  #libHead .s { font: 11px Menlo, monospace; color: #7d7b76; }
+  #stage { position: relative; margin: 40px 48px 80px; transition: height .9s; }
+  #frames { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  #frames text.lab { font: bold 12px Helvetica, Arial, sans-serif; letter-spacing: .07em; fill: #111; }
+  #frames text.sub { font: 10px Menlo, monospace; fill: #7d7b76; }
+  #frames .f { stroke: #111; stroke-width: 1.4; fill: none; }
+  #frames .d { stroke: #111; stroke-width: 1; stroke-dasharray: 6 5; fill: none; opacity: .55; }
+  #frames g { opacity: 0; transition: opacity .6s .5s; }
+  #frames g.show { opacity: 1; }
+  .tile { position: absolute; transition: left .9s cubic-bezier(.2,.7,.2,1), top .9s cubic-bezier(.2,.7,.2,1),
+          width .9s cubic-bezier(.2,.7,.2,1), opacity .5s, transform .7s cubic-bezier(.2,.7,.2,1); }
+  .tile { z-index: 3; }
+  #gridbg { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity .8s; }
+  #gridbg.show { opacity: 1; }
+  #pxl { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+  .px { position: absolute; transition: left .8s cubic-bezier(.3,.6,.2,1), top .8s cubic-bezier(.3,.6,.2,1),
+        width .8s cubic-bezier(.3,.6,.2,1), height .8s cubic-bezier(.3,.6,.2,1), opacity .6s, background-color .32s; }
+  .tile.off { opacity: 0; pointer-events: none; }
+  .tile .im { display: block; width: 100%; object-fit: cover; background: #dcdad5; transition: height .9s cubic-bezier(.2,.7,.2,1);
+              outline: 1px solid #111; outline-offset: -1px; }
+  .tile .cap { font: 10px Menlo, monospace; margin-top: 5px; line-height: 1.35; opacity: 0; transition: opacity .4s .6s; }
+  .tile.cap-on .cap { opacity: 1; }
+  .tile .cap b { margin-right: 8px; }
+  .tile .cap .fn { color: #7d7b76; font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .badge { position: absolute; left: 4px; top: 4px; font: bold 8.5px Menlo, monospace; background: #111; color: #fff;
+                 padding: 2px 4px; opacity: 0; transition: opacity .4s .6s; }
+  .tile.cap-on .badge { opacity: 1; }
+  #lib.intro { background: transparent; overflow: hidden; }
+  #lib #libBar, #lib #libHead { transition: opacity .6s; }
+  #lib.intro #libBar, #lib.intro #libHead { opacity: 0; background: transparent; border-color: transparent; }
+  .tile .cv { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 1; opacity: 0;
+              transition: opacity .7s; pointer-events: none; }
+  canvas { transition: opacity .6s; }
+  #tip { position: fixed; z-index: 20; pointer-events: none; display: none; width: 270px; background: #fff;
+         border: 2.5px solid #111; font: 11px Helvetica, Arial, sans-serif; color: #111; }
+  #tip .r { padding: 9px 12px; border-top: 1px solid #111; }
+  #tip .r:first-child { border-top: 0; }
+  #tip .m { font-family: Menlo, monospace; }
+  #tip .g { color: #7d7b76; }
+  #tip .big { font: bold 16px Menlo, monospace; }
+  #tip .tag { font: bold 8.5px Menlo, monospace; background: #111; color: #fff; padding: 2px 4px; float: right; }
+  #tip .dec { display: grid; grid-template-columns: 82px 1fr; font: 9.5px Menlo, monospace; row-gap: 2px; }
+</style>
+</head>
+<body>
+<script>
+/*
+  Authority − Evidence + Doubt ≈ Respect
+
+  Click anywhere on the grid. Each click is the next term of the formula.
+  Word positions and amounts of pixels follow Word2Vec similarity
+  (word2vec-google-news-300), stored below as a 16 × 16 table.
+
+  Images: put files in ./images/ named after each word (images/authority.png ...)
+  and set USE_IMAGES = true. Part of each word's black pixels will show its image.
+  Open through Live Server so the images can load.
+*/
+const USE_IMAGES = true;
+const IMAGE_SHARE = 0.55;               // share of a word's pixels that show the image
+const IMAGE_SPAN = 22;                  // each picture spans this many grid units, centred on its word
+const IMAGE_PATH = w => `images/${w}.png`;
+
+const DATA = {"words":["authority","control","legitimacy","institution","evidence","proof","testimony","fact","doubt","hesitation","skepticism","ambiguity","respect","recognition","integrity","commitment"],"group":["authority","authority","authority","authority","evidence","evidence","evidence","evidence","doubt","doubt","doubt","doubt","respect","respect","respect","respect"],"pair":[[1.0,0.347,0.432,0.288,0.191,0.065,0.15,0.068,0.144,0.237,0.141,0.222,0.217,0.171,0.241,0.158],[0.347,1.0,0.259,-0.001,0.072,0.081,0.073,-0.02,0.103,0.08,0.065,0.11,0.171,0.144,0.13,0.026],[0.432,0.259,1.0,0.233,0.249,0.203,0.127,0.177,0.259,0.204,0.31,0.31,0.329,0.378,0.406,0.191],[0.288,-0.001,0.233,1.0,0.037,0.026,0.042,0.104,0.044,0.013,0.036,0.104,0.151,0.182,0.266,0.213],[0.191,0.072,0.249,0.037,1.0,0.603,0.52,0.259,0.36,0.217,0.201,0.164,0.067,0.096,0.098,0.101],[0.065,0.081,0.203,0.026,0.603,1.0,0.219,0.241,0.366,0.134,0.19,0.133,0.102,0.131,0.132,0.15],[0.15,0.073,0.127,0.042,0.52,0.219,1.0,0.243,0.126,0.053,0.11,0.124,0.001,0.081,0.123,0.131],[0.068,-0.02,0.177,0.104,0.259,0.241,0.243,1.0,0.251,0.162,0.225,0.28,0.216,0.173,0.133,0.22],[0.144,0.103,0.259,0.044,0.36,0.366,0.126,0.251,1.0,0.488,0.43,0.377,0.241,0.122,0.164,0.152],[0.237,0.08,0.204,0.013,0.217,0.134,0.053,0.162,0.488,1.0,0.378,0.344,0.247,0.132,0.107,0.281],[0.141,0.065,0.31,0.036,0.201,0.19,0.11,0.225,0.43,0.378,1.0,0.389,0.298,0.204,0.16,0.256],[0.222,0.11,0.31,0.104,0.164,0.133,0.124,0.28,0.377,0.344,0.389,1.0,0.22,0.133,0.232,0.153],[0.217,0.171,0.329,0.151,0.067,0.102,0.001,0.216,0.241,0.247,0.298,0.22,1.0,0.388,0.417,0.33],[0.171,0.144,0.378,0.182,0.096,0.131,0.081,0.173,0.122,0.132,0.204,0.133,0.388,1.0,0.176,0.291],[0.241,0.13,0.406,0.266,0.098,0.132,0.123,0.133,0.164,0.107,0.16,0.232,0.417,0.176,1.0,0.37],[0.158,0.026,0.191,0.213,0.101,0.15,0.131,0.22,0.152,0.281,0.256,0.153,0.33,0.291,0.37,1.0]]};                 // { words, group, pair }
+
+const U = 24;                           // one grid unit (px)
+const PAPER = '#ecebe7', INK = '#111111', MID = '#7d7b76', FAINT = '#cfcdc7';
+const FONT = 'Helvetica';
+const MONO = 'Menlo';
+const BLOOD = [140, 12, 12];            // deep red for RESPECT at the end
+
+// image credits shown at the bottom of the hover card. *text* = italic (known titles)
+const CREDITS = {
+  authority:   ['Lady Justice graphic', 'Unknown', 'Pinterest. Original source unverified.'],
+  control:     ['*Untitled*, after Richard Avedon', 'Martin Krahn', 'Flickr'],
+  legitimacy:  ['*Barcode*', 'Neil Carver, after Jana Sterbak\'s *Generic Man*, 1987–89', 'The Phoblographer'],
+  institution: ['*Blockheads*, from *Deformations*', 'Lee Griggs', 'Behance'],
+  evidence:    ['Illustration for "How Private Equity Oversees the Ethics of Drug Research"', 'Blake Cale', 'The New York Times'],
+  proof:       ['Alien-like figure, street', 'Unknown', 'Pinterest. Original source unverified.'],
+  testimony:   ['*Barricade* series, 2016', 'Naama Tsabar', 'frieze.com. Exact photograph unverified.'],
+  fact:        ['*Hanging Out with My Friends*', 'Chema Méndez (mendezmendez)', 'aotm.gallery'],
+  doubt:       ['Red projected text, "mood"', 'Unknown', 'Original source unverified.'],
+  hesitation:  ['*Confinement*', 'Sean Mundy', 'seanmundy.com'],
+  skepticism:  ['*Self Portrait 1*, 1995. Acrylic and oil pastel on paper', 'Clive Barker', 'clivebarker.info'],
+  ambiguity:   ['*Les eautres*, 1998', 'Laurence Demaison', 'laurencedemaison.com'],
+  respect:     ['Untitled illustration', 'Christoph (@christoph.draw)', 'Instagram'],
+  recognition: ['*Hollow Crown*, single artwork', 'dear Revenge (music); cover designer unknown', 'music.amazon.in'],
+  integrity:   ['*Die Melancholische*, 1925', 'Hannah Höch', 'Academia.edu. Attribution unverified.'],
+  commitment:  ['*Breakthrough [Self-Portrait]*, 2021', 'Luka Khabelashvili', 'Instagram']
+};
+
+// Word2Vec similarity between each word and its group's theme word (measured by hand).
+// These drive placement and pixel amounts within a group, and appear on the card.
+const THEME_SIM = {
+  control: 0.676, legitimacy: 0.535, institution: 0.522,
+  proof: 0.745, testimony: 0.740, fact: 0.701,
+  hesitation: 0.518, skepticism: 0.656, ambiguity: 0.463,
+  recognition: 0.684, integrity: 0.717, commitment: 0.764
+};
+
+// ---------- CLIP data (one run, corpus of 92 images: images/ + library/) ----------
+// CLIP score of each human-selected image for its own word
+const VALUES = {
+  authority: 0.253, control: 0.252, legitimacy: 0.230, institution: 0.232,
+  evidence: 0.241, proof: 0.219, testimony: 0.208, fact: 0.205,
+  doubt: 0.241, hesitation: 0.242, skepticism: 0.244, ambiguity: 0.241,
+  respect: 0.203, recognition: 0.228, integrity: 0.203, commitment: 0.211
+};
+// where the human-selected image ranks for its word (null = below #12)
+const HUMAN_RANK = {
+  authority: 2, control: 5, legitimacy: 2, institution: null,
+  evidence: 1, proof: 1, testimony: null, fact: null,
+  doubt: 7, hesitation: 5, skepticism: 11, ambiguity: null,
+  respect: null, recognition: null, integrity: null, commitment: null
+};
+// CLIP top 12 for each word: [file, score]
+const RANKING = {
+  authority: [['L61.jpg',.255],['authority.png',.253],['L23.jpg',.250],['L20.jpg',.247],['L18.jpg',.244],['legitimacy.png',.243],['evidence.png',.242],['L21.jpg',.241],['L42.jpg',.241],['L56.jpg',.238],['L14.jpg',.236],['L33.jpg',.236]],
+  control: [['L20.jpg',.261],['evidence.png',.259],['L25.jpg',.256],['L42.jpg',.253],['control.png',.252],['doubt.png',.251],['legitimacy.png',.249],['L19.jpg',.247],['L72.jpg',.246],['L6.jpg',.245],['L33.jpg',.244],['L21.jpg',.244]],
+  legitimacy: [['L20.jpg',.230],['legitimacy.png',.230],['institution.png',.227],['L61.jpg',.225],['L72.jpg',.224],['L14.jpg',.224],['L44.jpg',.224],['L25.jpg',.223],['L49.jpg',.222],['authority.png',.222],['recognition.png',.222],['L21.jpg',.221]],
+  institution: [['legitimacy.png',.262],['L11.jpg',.256],['L29.jpg',.255],['L32.jpg',.255],['L57.jpg',.254],['L71.jpg',.252],['L44.jpg',.251],['L58.jpg',.251],['evidence.png',.250],['L23.jpg',.249],['L42.jpg',.249],['L13.jpg',.248]],
+  evidence: [['evidence.png',.241],['L26.jpg',.236],['L18.jpg',.233],['L14.jpg',.231],['doubt.png',.231],['L75.jpg',.230],['L7.jpg',.229],['institution.png',.228],['L1.jpg',.227],['L72.jpg',.227],['L20.jpg',.226],['L49.jpg',.226]],
+  proof: [['proof.png',.219],['L49.jpg',.218],['L20.jpg',.215],['L5.jpg',.215],['L26.jpg',.213],['doubt.png',.213],['L75.jpg',.210],['L14.jpg',.209],['L69.jpg',.209],['L47.jpg',.207],['institution.png',.206],['L9.jpg',.204]],
+  testimony: [['L14.jpg',.242],['evidence.png',.225],['L21.jpg',.225],['L26.jpg',.224],['legitimacy.png',.223],['L74.jpg',.222],['L40.jpg',.221],['L58.jpg',.221],['L7.jpg',.220],['L61.jpg',.219],['L35.jpg',.219],['L11.jpg',.219]],
+  fact: [['L14.jpg',.237],['L75.jpg',.227],['L25.jpg',.223],['doubt.png',.223],['L20.jpg',.221],['L72.jpg',.218],['evidence.png',.213],['L34.jpg',.211],['L76.png',.209],['L40.jpg',.209],['L49.jpg',.208],['L46.jpg',.208]],
+  doubt: [['L14.jpg',.251],['institution.png',.249],['evidence.png',.246],['L11.jpg',.245],['recognition.png',.244],['L40.jpg',.244],['doubt.png',.241],['respect.png',.240],['L33.jpg',.240],['L20.jpg',.238],['L17.jpg',.238],['fact.png',.238]],
+  hesitation: [['L40.jpg',.253],['L25.jpg',.249],['fact.png',.247],['L34.jpg',.243],['hesitation.png',.242],['L35.jpg',.242],['L17.jpg',.241],['L39.jpg',.241],['L53.jpg',.240],['legitimacy.png',.239],['L20.jpg',.238],['L30.jpg',.238]],
+  skepticism: [['respect.png',.254],['evidence.png',.254],['L11.jpg',.250],['L40.jpg',.249],['L72.jpg',.249],['L54.jpg',.248],['L65.jpg',.248],['fact.png',.245],['L18.jpg',.245],['L60.jpg',.244],['skepticism.png',.244],['L57.jpg',.243]],
+  ambiguity: [['L72.jpg',.262],['L54.jpg',.251],['L53.jpg',.247],['evidence.png',.247],['L14.jpg',.246],['L76.png',.246],['L25.jpg',.245],['L26.jpg',.244],['L34.jpg',.243],['L58.jpg',.243],['legitimacy.png',.242],['L11.jpg',.242]],
+  respect: [['L14.jpg',.237],['L75.jpg',.230],['L25.jpg',.224],['L46.jpg',.222],['L35.jpg',.220],['L23.jpg',.220],['L69.jpg',.219],['L65.jpg',.219],['L54.jpg',.219],['L49.jpg',.219],['legitimacy.png',.217],['L40.jpg',.217]],
+  recognition: [['L11.jpg',.242],['respect.png',.241],['legitimacy.png',.236],['evidence.png',.236],['L40.jpg',.235],['L33.jpg',.235],['commitment.png',.234],['L65.jpg',.233],['L21.jpg',.233],['L13.jpg',.232],['L58.jpg',.232],['L29.jpg',.231]],
+  integrity: [['L61.jpg',.233],['L25.jpg',.233],['authority.png',.231],['L14.jpg',.231],['L17.jpg',.227],['L23.jpg',.226],['L11.jpg',.225],['L33.jpg',.225],['L30.jpg',.223],['L34.jpg',.220],['doubt.png',.220],['L54.jpg',.220]],
+  commitment: [['L11.jpg',.233],['L40.jpg',.233],['legitimacy.png',.232],['L49.jpg',.230],['L37.jpg',.226],['L25.jpg',.226],['proof.png',.225],['L56.jpg',.223],['fact.png',.223],['L64.jpg',.223],['doubt.png',.222],['L34.jpg',.222]]
+};
+// library files that are the same picture as a human-selected image
+const SAME_AS = { 'L61.jpg': 'authority', 'L49.jpg': 'proof', 'L40.jpg': 'fact' };
+// CLIP's own image set, #1 result per word (folder "CLIP IMAGE")
+const DEFAULT_LIB = {
+  authority: 'CLIP-authority.jpg', control: 'CLIP-control.jpg', legitimacy: 'CLIP-legitimacy.jpg',
+  institution: 'CLIP-institution.jpeg', evidence: 'CLIP-evidence.jpg', proof: 'CLIP-proof.jpg',
+  testimony: 'CLIP-testimony.jpg', fact: 'CLIP-fact.jpg.png', doubt: 'CLIP-doubt.jpg',
+  hesitation: 'CLIP-hesitation.jpg', skepticism: 'CLIP-skepticism.jpg', ambiguity: 'CLIP-ambiguity.jpg',
+  respect: 'CLIP-respect.jpeg', recognition: 'CLIP-recognition.jpeg', integrity: 'CLIP-integrity.jpg',
+  commitment: 'CLIP-commitment.jpg'
+};
+// file name -> path on disk
+function filePath(f) {
+  if (/^CLIP/.test(f)) return 'CLIP%20IMAGE/' + encodeURIComponent(f);
+  if (/^L\d+\./.test(f)) return 'library/' + f;
+  return 'images/' + f;
+}
+const pics = {};
+function pic(f) { return f ? pics[f] : null; }
+
+const TERMS = [
+  { g: 'authority', op: '',  label: 'Authority' },
+  { g: 'evidence',  op: '−', label: 'Evidence' },
+  { g: 'doubt',     op: '+', label: 'Doubt' },
+  { g: 'respect',   op: '≈', label: 'Respect' }
+];
+
+let cols, rows, ox, oy, occ, units = [], step = 0, rng, holes = new Set(), imgs = {};
+const idx = {};
+
+// ---------- setup ----------
+function preload() {
+  if (!USE_IMAGES) return;
+  DATA.words.forEach(w => imgs[w] = loadImage(IMAGE_PATH(w), () => {}, () => imgs[w] = null));
+  const need = new Set();
+  DATA.words.forEach(w => {
+    need.add(w + '.png');
+    (RANKING[w] || []).slice(0, 3).forEach(r => need.add(r[0]));
+    if (DEFAULT_LIB[w]) need.add(DEFAULT_LIB[w]);
+  });
+  need.forEach(f => pics[f] = loadImage(filePath(f), () => {}, () => pics[f] = null));
+}
+
+function setup() {
+  createCanvas(windowWidth, windowHeight);
+  textFont(FONT);
+  DATA.words.forEach((w, i) => idx[w] = i);
+  for (const w in THEME_SIM) {
+    const a = idx[w], b = idx[DATA.group[a]];
+    DATA.pair[a][b] = DATA.pair[b][a] = THEME_SIM[w];
+  }
+  buildGrid();
+}
+
+function windowResized() { resizeCanvas(windowWidth, windowHeight); buildGrid(); reset(); }
+
+function buildGrid() {
+  cols = floor((width - 96) / U);
+  rows = floor((height - 150) / U);
+  ox = floor((width - cols * U) / 2);
+  oy = 104;
+  occ = Array.from({ length: rows }, () => new Array(cols).fill(null));
+}
+
+function reset() {
+  units = []; step = 0; holes = new Set(); termAt[1] = termAt[2] = -1;
+  occ = Array.from({ length: rows }, () => new Array(cols).fill(null));
+}
+
+// ---------- helpers ----------
+const sim = (a, b) => DATA.pair[a][b];
+const groupWords = g => DATA.words.map((_, i) => i).filter(i => DATA.group[i] === g);
+
+function mulberry32(a) {
+  return () => {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hash(x, y) { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); }
+
+function inside(x, y) { return x >= 0 && y >= 0 && x < cols && y < rows; }
+function isFree(x, y, len) {
+  for (let k = 0; k < len; k++) if (!inside(x + k, y) || occ[y][x + k]) return false;
+  return true;
+}
+function setOcc(u, v) {
+  for (let k = 0; k < u.len; k++) {
+    if (!inside(u.gx + k, u.gy)) continue;
+    if (v === null && occ[u.gy][u.gx + k] !== u) continue;   // only clear cells this unit still owns
+    occ[u.gy][u.gx + k] = v;
+  }
+}
+
+// spiral search, wide rather than tall, for the nearest free span
+let OFFS = null;
+function offsets() {
+  if (OFFS) return OFFS;
+  OFFS = [];
+  for (let dy = -40; dy <= 40; dy++) for (let dx = -70; dx <= 70; dx++) OFFS.push([dx, dy, dx * dx / 2.4 + dy * dy]);
+  OFFS.sort((a, b) => a[2] - b[2]);
+  return OFFS;
+}
+function findSpot(x, y, len, test = isFree) {
+  for (const [dx, dy] of offsets()) {
+    const gx = round(x + dx - (len - 1) / 2), gy = round(y + dy);
+    if (test(gx, gy, len)) return [gx, gy];
+  }
+  return null;
+}
+
+function wordLen(w) {
+  textSize(11); textStyle(BOLD);
+  return ceil((textWidth(DATA.words[w].toUpperCase()) + 16) / U);
+}
+
+function makeUnit(kind, w, gx, gy, len, born) {
+  const u = { kind, w, g: DATA.group[w], gx, gy, len, born, die: -1, trace: false,
+              fx: gx, fy: gy, moveAt: -1 };
+  units.push(u); setOcc(u, u);
+  return u;
+}
+
+// ---------- building blocks of each step ----------
+// a group's four words: the key word lands where you clicked,
+// the others land around it, closer when more similar to the key word
+function placeGroup(g, cx, cy, t0) {
+  const key = idx[g];
+  const others = groupWords(g).filter(i => i !== key);
+  const placed = [];
+  let a = rng() * TWO_PI;
+  const seeds = [[key, cx, cy]];
+  others.forEach((w, k) => {
+    const s = sim(key, w);
+    const d = map(constrain(s, 0.45, 0.78), 0.45, 0.78, 15, 4);
+    a += TWO_PI / 3 + (rng() - 0.5) * 0.9;
+    seeds.push([w, cx + cos(a) * d * 1.7, cy + sin(a) * d * 0.75]);
+  });
+  seeds.forEach(([w, x, y], k) => {
+    const len = wordLen(w);
+    const spot = findSpot(constrain(x, 0, cols - len), constrain(y, 0, rows - 1), len);
+    if (!spot) return;
+    placed.push(makeUnit('word', w, spot[0], spot[1], len, t0 + k * 160));
+  });
+  return placed;
+}
+
+// pixels grow out from a word; how many depends on its similarity to the group's key word
+function grow(wordUnit, count, t0, preferHoles = false) {
+  const cluster = [];
+  for (let k = 0; k < wordUnit.len; k++) cluster.push([wordUnit.gx + k, wordUnit.gy]);
+  const cx = wordUnit.gx + wordUnit.len / 2, cy = wordUnit.gy;
+  let t = t0;
+  for (let n = 0; n < count; n++) {
+    let best = null, bv = Infinity;
+    for (const [x, y] of cluster) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (!isFree(nx, ny, 1)) continue;
+        let v = Math.hypot((nx - cx) / 1.6, ny - cy) + rng() * 2.6;
+        if (preferHoles && holes.has(nx + ',' + ny)) v -= 3;
+        if (v < bv) { bv = v; best = [nx, ny]; }
+      }
+    }
+    if (!best) break;
+    makeUnit('block', wordUnit.w, best[0], best[1], 1, t);
+    cluster.push(best);
+    t += 22;
+  }
+}
+
+function pixelsFor(w, key) { return round(map(constrain(sim(key, w), 0.4, 1), 0.4, 1, 10, 46)); }
+
+// ---------- the four steps ----------
+function stepAuthority(cx, cy, t0) {
+  const ws = placeGroup('authority', cx, cy, t0);
+  ws.forEach((u, k) => grow(u, pixelsFor(u.w, idx.authority), u.born + 120));
+}
+
+// evidence enters, overwrites authority pixels, and takes them away.
+// a pixel is more likely to go when its word is closer to an evidence word and it sits near one.
+function stepEvidence(cx, cy, t0) {
+  const ev = placeGroup('evidence', cx, cy, t0);
+  const auth = units.filter(u => u.g === 'authority' && u.die < 0);
+  const scored = auth.map(u => {
+    let s = 0;
+    for (const e of ev) {
+      const d = Math.hypot((u.gx - e.gx) / 1.6, u.gy - e.gy);
+      s = max(s, (0.25 + sim(u.w, e.w)) * Math.exp(-d / 14));
+    }
+    return { u, s: s * (0.85 + 0.3 * hash(u.gx, u.gy)) };
+  }).sort((a, b) => b.s - a.s);
+  const cut = floor(scored.length * 0.45);
+  const tStart = t0 + ev.length * 160 + 200;
+  scored.slice(0, cut).forEach((o, r) => {
+    o.u.die = tStart + r * 14;
+    o.u.trace = o.u.kind === 'block' && hash(o.u.gx + 3, o.u.gy) < 0.22;
+  });
+  // the evidence words leave too, as outlines only
+  ev.forEach(u => u.ghostAt = tStart + cut * 14 + 400);
+}
+
+// doubt grows from its words into the blank, filling the holes evidence left
+function stepDoubt(cx, cy, t0) {
+  const ws = placeGroup('doubt', cx, cy, t0);
+  ws.forEach(u => grow(u, pixelsFor(u.w, idx.doubt) + 10, u.born + 120, true));
+}
+
+// the whole map gathers. evidence traces fall away; pixels close to a respect word turn into it;
+// everything re-packs around the centre, most respect-like first.
+function stepRespect(cx, cy, t0) {
+  units.filter(u => u.g === 'evidence').forEach(u => u.die = t0 + rng() * 300);
+  const keep = units.filter(u => u.g !== 'evidence');
+  const rws = groupWords('respect');
+
+  const blocks = keep.filter(u => u.kind === 'block');
+  const rScore = u => max(...rws.map(r => sim(u.w, r)));
+  const sorted = [...blocks].sort((a, b) => rScore(b) - rScore(a));
+  sorted.slice(0, floor(sorted.length * 0.4)).forEach(u => {
+    const r = rws.reduce((b, r) => sim(u.w, r) > sim(u.w, b) ? r : b, rws[0]);
+    u.toW = r;
+  });
+
+  // centre of the current mass
+  let mx = 0, my = 0;
+  keep.forEach(u => { mx += u.gx + u.len / 2; my += u.gy; });
+  mx /= keep.length || 1; my /= keep.length || 1;
+
+  const respectWords = rws.map(w => ({ kind: 'word', w, isNew: true }));
+  const items = respectWords.concat(keep).map(it => {
+    const w = it.toW !== undefined ? it.toW : it.w;
+    return { it, score: (it.isNew ? 2 : 0) + sim(w, idx.respect) + (it.kind === 'word' ? 0.15 : 0) + 0.08 * rng() };
+  }).sort((a, b) => b.score - a.score);
+
+  occ = Array.from({ length: rows }, () => new Array(cols).fill(null));
+  const tMove = t0 + 350;
+  // target cells for pixels: nearest to the centre, with a ragged edge
+  const cells1 = [];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++)
+    cells1.push([x, y, Math.hypot((x - mx) / 1.55, y - my) + hash(x + 0.5, y + 0.25) * 3.2]);
+  cells1.sort((a, b) => a[2] - b[2]);
+  let ci = 0;
+  const nextCell = () => { while (ci < cells1.length && occ[cells1[ci][1]][cells1[ci][0]]) ci++; return cells1[ci]; };
+
+  // words first so they sit in the middle, then pixels around them
+  items.sort((a, b) => (b.it.kind === 'word') - (a.it.kind === 'word') || b.score - a.score);
+  items.forEach((o, r) => {
+    const it = o.it;
+    const len = it.kind === 'word' ? wordLen(it.w) : 1;
+    const spot = it.kind === 'word' ? findSpot(mx, my - 1, len, (x, y, l) => isFree(x, y, l) && isFree(x, y - 1, l) && isFree(x, y + 1, l)) || findSpot(mx, my, len) : nextCell();
+    if (!spot) return;
+    if (it.isNew) {
+      const nu = makeUnit('word', it.w, spot[0], spot[1], len, tMove + 600 + r * 120);
+      if (it.w === idx.respect) nu.redAt = nu.born + 1400;   // turns red once the map has settled
+    } else {
+      it.fx = it.gx; it.fy = it.gy;
+      it.gx = spot[0]; it.gy = spot[1];
+      it.moveAt = tMove + r * 4;
+      setOcc(it, it);
+    }
+  });
+}
+
+// ---------- input ----------
+function mousePressed(e) {
+  if (libOpen) return;
+  if (e && e.target && e.target.tagName !== 'CANVAS') return;
+  const gx = floor((mouseX - ox) / U), gy = floor((mouseY - oy) / U);
+  if (!inside(gx, gy)) return;
+  if (step >= 4) { reset(); return; }
+  settle();
+  rng = mulberry32(gx * 7919 + gy * 104729 + step * 31);
+  const t0 = millis();
+  [stepAuthority, stepEvidence, stepDoubt, stepRespect][step](gx, gy, t0);
+  step++;
+  if (step === 1 || step === 2) termAt[step] = millis();
+}
+
+function keyPressed() {
+  if (libOpen) { if (keyCode === ESCAPE) closeLibrary(); return; }
+  if (key === 'r' || key === 'R') reset();
+}
+
+// finish any pending animation so the next step starts from a settled map
+function settle() {
+  const now = millis();
+  units = units.filter(u => {
+    if (u.die >= 0 && !u.trace) { setOcc(u, null); return false; }
+    if (u.die >= 0 && u.trace) { u.g = 'evidence'; u.kind = 'trace'; u.die = -1; u.trace = false; holes.add(u.gx + ',' + u.gy); }
+    if (u.toW !== undefined) { u.w = u.toW; u.g = 'respect'; delete u.toW; }
+    u.born = min(u.born, now); u.moveAt = -1;
+    if (u.ghostAt) u.ghostAt = min(u.ghostAt, now);
+    return true;
+  });
+  occ = Array.from({ length: rows }, () => new Array(cols).fill(null));
+  units.forEach(u => setOcc(u, u));
+}
+
+// ---------- drawing ----------
+function draw() {
+  background(PAPER);
+  const now = millis();
+  drawGrid();
+
+  for (let i = units.length - 1; i >= 0; i--) {
+    const u = units[i];
+    if (u.die >= 0 && now > u.die + 260) {
+      if (u.trace) { u.kind = 'trace'; u.g = 'evidence'; u.die = -1; u.trace = false; holes.add(u.gx + ',' + u.gy); }
+      else { setOcc(u, null); holes.add(u.gx + ',' + u.gy); units.splice(i, 1); continue; }
+    }
+  }
+  for (const u of units) drawUnit(u, now);
+  drawFormula();
+  drawCard();
+}
+
+function drawGrid() {
+  noStroke(); fill(FAINT);
+  for (let y = 0; y <= rows; y++) for (let x = 0; x <= cols; x++) {
+    if (x % 4 === 0 && y % 4 === 0) { rect(ox + x * U - 3, oy + y * U, 7, 1); rect(ox + x * U, oy + y * U - 3, 1, 7); }
+    else rect(ox + x * U, oy + y * U, 1, 1);
+  }
+}
+
+function tone(g) { return g === 'doubt' ? MID : INK; }
+
+function drawUnit(u, now) {
+  if (now < u.born) return;
+  // position (moving during the final regroup)
+  let gx = u.gx, gy = u.gy;
+  let toneG = u.g;
+  if (u.moveAt >= 0) {
+    const p = constrain((now - u.moveAt) / 900, 0, 1), e = p * p * (3 - 2 * p);
+    gx = lerp(u.fx, u.gx, e); gy = lerp(u.fy, u.gy, e);
+    if (u.toW !== undefined && e > 0.5) toneG = 'respect';
+    if (p >= 1) { u.moveAt = -1; if (u.toW !== undefined) { u.w = u.toW; u.g = 'respect'; delete u.toW; } }
+  }
+  const x = ox + gx * U, y = oy + gy * U, w = u.len * U;
+
+  const dying = u.die >= 0 && now > u.die;
+  const ghost = u.ghostAt && now > u.ghostAt;
+  const outline = u.g === 'evidence' || dying || u.kind === 'trace';
+
+  if (outline) {
+    if (u.g === 'evidence' && u.kind === 'word' && ghost) {
+      // evidence word after it has done its work: a thin outline
+      noFill(); stroke(INK); strokeWeight(1); rect(x + 0.5, y + 0.5, w - 1, U - 1);
+      noStroke(); fill(INK);
+    } else {
+      fill(PAPER); stroke(INK); strokeWeight(1.5); rect(x + 1, y + 1, w - 2, U - 2); noStroke(); fill(INK);
+    }
+  } else {
+    // appear with a quick left-to-right wipe
+    const p = constrain((now - u.born) / (u.kind === 'word' ? 220 : 90), 0, 1);
+    noStroke(); fill(tone(toneG));
+    rect(x, y, (w + 0.5) * p, U + 0.5);
+    if (u.kind === 'block' && USE_IMAGES) drawImageTile(u, x, y);
+    fill(PAPER);
+    if (p < 1) return;
+  }
+  if (u.kind === 'word') {
+    textStyle(BOLD); textSize(11); textAlign(LEFT, CENTER);
+    if (u.redAt && now > u.redAt) {
+      const k = constrain((now - u.redAt) / 1600, 0, 1);
+      fill(lerpColor(color(PAPER), color(...BLOOD), k * k * (3 - 2 * k)));
+    }
+    text(DATA.words[u.w].toUpperCase(), x + 8, y + U / 2 + 1);
+  }
+}
+
+// a block can show a piece of its word's image. the picture is centred on the word
+// and spans IMAGE_SPAN units, so the pixels around a word reveal that word's picture.
+function drawImageTile(u, x, y) {
+  const im = imgs[DATA.words[u.w]];
+  if (!im || !im.width || hash(u.gx + 11, u.gy + 5) > IMAGE_SHARE) return;
+  const wu = units.find(o => o.kind === 'word' && o.w === u.w);
+  if (!wu) return;
+  const cx = wu.gx + wu.len / 2, cy = wu.gy + 0.5;
+  const fx = (u.gx - cx) / IMAGE_SPAN + 0.5, fy = (u.gy - cy) / IMAGE_SPAN + 0.5;
+  if (fx < 0 || fy < 0 || fx > 1 - 1 / IMAGE_SPAN || fy > 1 - 1 / IMAGE_SPAN) return;
+  const side = min(im.width, im.height);             // square crop from the centre
+  const x0 = (im.width - side) / 2, y0 = (im.height - side) / 2;
+  const t = side / IMAGE_SPAN;
+  image(im, x, y, U + 0.5, U + 0.5, x0 + fx * side, y0 + fy * side, t, t);
+}
+
+// ---------- hover card ----------
+// lays out text with *italic* runs, wrapped to maxW. returns lines of [{s, it, x}] runs
+function layoutRich(str, maxW) {
+  const words = [];
+  str.split('*').forEach((part, k) => part.split(' ').forEach(wd => {
+    if (wd !== '') words.push({ s: wd, it: k % 2 === 1 });
+  }));
+  const lines = [[]]; let lw = 0;
+  const space = textWidth(' ');
+  for (const w of words) {
+    textStyle(w.it ? ITALIC : NORMAL);
+    const ww = textWidth(w.s);
+    const gap = lw && !/^[,.;:]/.test(w.s) ? space : 0;
+    if (lw > 0 && lw + gap + ww > maxW) { lines.push([]); lw = 0; }
+    lines[lines.length - 1].push({ s: w.s, it: w.it, x: lw ? lw + gap : 0 });
+    lw += (lw ? gap : 0) + ww;
+  }
+  textStyle(NORMAL);
+  return lines;
+}
+
+function hovered() {
+  const gx = floor((mouseX - ox) / U), gy = floor((mouseY - oy) / U);
+  if (!inside(gx, gy)) return null;
+  const u = occ[gy][gx];
+  if (!u || u.kind === 'trace' || millis() < u.born || (u.die >= 0 && millis() > u.die)) return null;
+  return u;
+}
+
+// draws an image cropped to fill the box
+function imageCover(im, x, y, w, h) {
+  if (!im || !im.width) { noStroke(); fill(FAINT); rect(x, y, w, h); return; }
+  const s = max(w / im.width, h / im.height);
+  const sw = w / s, sh = h / s;
+  image(im, x, y, w, h, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh);
+}
+
+function badge(label, x, y, inv = false) {
+  textFont(MONO); textStyle(BOLD); textSize(8.5); textAlign(LEFT, TOP);
+  const w = textWidth(label) + 8;
+  noStroke(); fill(inv ? PAPER : INK); rect(x, y, w, 14);
+  fill(inv ? INK : 255); text(label, x + 4, y + 3);
+  textStyle(NORMAL);
+}
+
+let cardName = null, cardStart = 0;
+const ease = p => 1 - Math.pow(1 - p, 3);
+
+function drawCard() {
+  const u = hovered();
+  cursor(u ? HAND : CROSS);
+  if (!u) { cardName = null; return; }
+  const name = DATA.words[u.toW !== undefined ? u.toW : u.w];
+  if (name !== cardName) { cardName = name; cardStart = millis(); }
+  const age = millis() - cardStart;
+  const k = ease(constrain((age - 120) / 900, 0, 1));
+
+  const LW = 250, RW = 330, W = LW + RW, B = 2.5, PAD = 14, LH = 14;
+  const humanFile = name + '.png';
+  const hr = HUMAN_RANK[name];
+  const ranks = RANKING[name] || [];
+  const top = ranks[0];
+  const v = VALUES[name];
+  const same = hr === 1;
+  const grp = DATA.group[idx[name]];
+  const rel = THEME_SIM[name];
+  const dec = decisionLines(name);
+
+  // ----- left column: my image, the word, where it comes from, who decided
+  const im = pic(humanFile);
+  const ih = im && im.width ? min(LW * im.height / im.width, 300) : 200;
+  const rowA = 40;
+  const rowR = rel !== undefined ? 50 : 0;
+  textFont(FONT); textSize(10.5);
+  const cr = CREDITS[name] || [];
+  const blocks = cr.map(c => layoutRich(c, LW - PAD * 2));
+  const rowC = PAD + blocks.reduce((s, b) => s + b.length * LH, 0) + (blocks.length - 1) * 5 + PAD - 4;
+  textFont(MONO); textSize(9.5);
+  const decL = dec.map(d => layoutRich(d[1], LW - PAD * 2 - 58));
+  const rowD = 14 + decL.reduce((s, l) => s + l.length * 13, 0) + 10;
+  const leftH = ih + rowA + rowR + rowC + rowD;
+
+  // ----- right column: me ≈ the machine, its next choices, the machine on its own
+  const th = 96;
+  const secCmp = 24 + th + 62;
+  const sm = 52, secNext = 22 + sm + 22;
+  const dsz = 64;
+  textFont(FONT); textSize(10);
+  const dTitle = DEFAULT_TITLE[name] ? layoutRich('“' + DEFAULT_TITLE[name] + '”', RW - PAD * 2 - dsz - 12).slice(0, 4) : [];
+  const secDef = 26 + max(dsz, 20 + dTitle.length * 13) + 14;
+  const rightH = secCmp + secNext + secDef;
+
+  const H = max(leftH, rightH);
+  let x = mouseX + 20, y = mouseY + 20;
+  if (x + W > width - 10) x = mouseX - 20 - W;
+  if (x < 10) x = 10;
+  if (y + H > height - 10) y = max(10, height - 10 - H);
+
+  noStroke(); fill(0, 0, 0, 25); rect(x + 4, y + 5, W, H);
+  fill(255); rect(x, y, W, H);
+  imageCover(im, x, y, LW, ih);
+  stroke(INK); strokeWeight(B); noFill();
+  rect(x, y, W, H);
+  line(x + LW, y, x + LW, y + H);
+  const yi = y + ih;
+  line(x, yi, x + LW, yi);
+  line(x, yi + rowA, x + LW, yi + rowA);
+  if (rowR) line(x, yi + rowA + rowR, x + LW, yi + rowA + rowR);
+  strokeWeight(1);
+  line(x, yi + rowA + rowR + rowC, x + LW, yi + rowA + rowR + rowC);
+
+  // word
+  noStroke(); fill(INK); textFont(MONO); textAlign(LEFT, CENTER); textStyle(NORMAL); textSize(14);
+  const nChars = floor(constrain((age - 40) / 35, 0, name.length));
+  text(name.slice(0, nChars), x + PAD, yi + rowA / 2 + 1);
+
+  // close to its theme word
+  if (rowR) {
+    const ry = yi + rowA + 18;
+    textFont(MONO); textSize(12); textAlign(LEFT, CENTER); fill(MID);
+    const a = 'close to ';
+    text(a, x + PAD, ry);
+    const ax = x + PAD + textWidth(a);
+    textFont(FONT); textStyle(ITALIC); textSize(13); fill(INK);
+    text(grp, ax, ry);
+    textStyle(NORMAL);
+    const dots = Math.round(constrain((rel - 0.4) / 0.4, 0, 1) * 5);
+    for (let i = 0; i < 5; i++) {
+      const dx = x + PAD + 5 + i * 13, dy = ry + 19;
+      if (i < dots * k) { noStroke(); fill(INK); } else { noFill(); stroke(INK); strokeWeight(1); }
+      circle(dx, dy, 8);
+    }
+    noStroke(); fill(MID); textFont(MONO); textSize(9.5); textAlign(LEFT, CENTER);
+    text((rel * k).toFixed(3) + '  word closeness', x + PAD + 72, ry + 19);
+  }
+
+  // where the image comes from
+  textFont(FONT); textSize(10.5); textAlign(LEFT, TOP);
+  let cy = yi + rowA + rowR + PAD;
+  blocks.forEach((lines, b) => {
+    fill(b === 0 ? INK : MID);
+    lines.forEach(line => {
+      line.forEach(r => { textStyle(r.it ? ITALIC : NORMAL); text(r.s, x + PAD + r.x, cy); });
+      cy += LH;
+    });
+    cy += 5;
+  });
+  textStyle(NORMAL);
+
+  // who decided what
+  const dy0 = yi + rowA + rowR + rowC + 12;
+  textFont(MONO); textSize(9.5); textAlign(LEFT, TOP);
+  let dyy = dy0;
+  dec.forEach((d, i) => {
+    fill(MID); text(d[0], x + PAD, dyy);
+    fill(INK);
+    decL[i].forEach(line => { line.forEach(r => text(r.s, x + PAD + 58 + r.x, dyy)); dyy += 13; });
+  });
+
+  // ----- right: I chose ≈ the machine chose
+  const rx = x + LW, rp = rx + PAD, rw = RW - PAD * 2;
+  let ry = y;
+  const colW = (rw - 44) / 2;
+  const cA = rp, cB = rp + colW + 44;
+  const side = (cx, label, f, score, note, tag) => {
+    sectionLabel(label, cx, ry + 14);
+    const tw = min(colW, th);
+    imageCover(pic(f), cx, ry + 24, tw, th);
+    noFill(); stroke(INK); strokeWeight(1); rect(cx, ry + 24, tw, th); noStroke();
+    if (tag) badge(tag, cx + 3, ry + 27);
+    textFont(MONO); textStyle(BOLD); textSize(20); fill(INK); textAlign(LEFT, TOP);
+    const sTxt = (score * k).toFixed(3);
+    text(sTxt, cx, ry + 24 + th + 10);
+    const sw = textWidth(sTxt);
+    textStyle(NORMAL); textSize(9); fill(MID);
+    text('image match', cx + sw + 6, ry + 24 + th + 18);
+    textStyle(NORMAL); textSize(9.5); fill(MID);
+    text(note, cx, ry + 24 + th + 36, colW);
+  };
+  side(cA, 'I CHOSE', humanFile, v,
+    same ? 'the machine agreed' : hr ? 'the machine put it at #' + hr : 'the machine put it outside its top 12');
+  if (top) side(cB, 'THE MACHINE CHOSE', top[0], top[1], 'its first choice from the 92 I collected',
+    top[0] === humanFile ? 'MINE' : SAME_AS[top[0]] === name ? 'SAME IMAGE' : '');
+  // the sign between them
+  textFont(FONT); textStyle(NORMAL); textSize(30); fill(INK); textAlign(CENTER, CENTER);
+  text(same ? '=' : '≈', rp + colW + 22, ry + 24 + th / 2);
+  if (!same && top) {
+    textFont(MONO); textSize(9); fill(MID);
+    text((top[1] - v).toFixed(3), rp + colW + 22, ry + 24 + th / 2 + 24);
+  }
+  ry += secCmp;
+  stroke(INK); strokeWeight(1); line(rx, ry, rx + RW, ry); noStroke();
+
+  // its next choices
+  sectionLabel('ITS NEXT CHOICES', rp, ry + 14);
+  ranks.slice(1, 3).forEach((r, i) => {
+    const tx = rp + i * (sm + 90), ty = ry + 24;
+    imageCover(pic(r[0]), tx, ty, sm, sm);
+    noFill(); stroke(INK); strokeWeight(1); rect(tx, ty, sm, sm); noStroke();
+    if (r[0] === humanFile) badge('MINE', tx + 2, ty + 2);
+    else if (SAME_AS[r[0]] === name) badge('SAME', tx + 2, ty + 2);
+    textFont(MONO); textAlign(LEFT, TOP); fill(INK); textStyle(BOLD); textSize(10);
+    text('#' + (i + 2), tx + sm + 8, ty + 2);
+    textStyle(NORMAL); fill(MID);
+    text(r[1].toFixed(3), tx + sm + 8, ty + 17);
+  });
+  ry += secNext;
+  stroke(INK); strokeWeight(1); line(rx, ry, rx + RW, ry); noStroke();
+
+  // the machine, on its own
+  sectionLabel('THE MACHINE, ON ITS OWN', rp, ry + 14);
+  const dp = DEFAULT_LIB[name];
+  if (dp && pic(dp)) {
+    imageCover(pic(dp), rp, ry + 26, dsz, dsz);
+    noFill(); stroke(INK); strokeWeight(1); rect(rp, ry + 26, dsz, dsz); noStroke();
+  }
+  const tx = rp + dsz + 12;
+  textFont(MONO); textStyle(BOLD); textSize(12); fill(INK); textAlign(LEFT, TOP);
+  const dTxt = DEFAULT_SCORE[name] !== undefined ? (DEFAULT_SCORE[name] * k).toFixed(3) : '';
+  text(dTxt, tx, ry + 26);
+  const dw = textWidth(dTxt);
+  textStyle(NORMAL); textSize(9); fill(MID);
+  text('image match', tx + dw + 6, ry + 29);
+  textStyle(NORMAL); textFont(FONT); textSize(10); fill(MID);
+  let ty = ry + 46;
+  dTitle.forEach(line => {
+    line.forEach(r => { textStyle(r.it ? ITALIC : NORMAL); text(r.s, tx + r.x, ty); });
+    ty += 13;
+  });
+  textStyle(NORMAL);
+  textFont(FONT);
+}
+
+function decisionLines(name) {
+  const isTheme = DATA.group[idx[name]] === name;
+  return [
+    isTheme ? ['Word', 'I chose'] : ['Word', 'a machine suggested, I kept'],
+    ['Images', 'I collected'],
+    ['Order', 'the machine'],
+    ['Final', 'I chose']
+  ];
+}
+
+function sectionLabel(s, x, y) {
+  textFont(MONO); textStyle(BOLD); textSize(8.5); textAlign(LEFT, CENTER); fill(MID); noStroke();
+  text(s, x, y);
+  textStyle(NORMAL);
+}
+
+function textWidthMono(s) {
+  textFont(MONO); textStyle(BOLD); textSize(8.5);
+  const w = textWidth(s); textStyle(NORMAL); return w;
+}
+
+// the formula starts with its beginning and its conclusion; evidence and doubt are written in between
+const termAt = [0, -1, -1, 0];
+function drawFormula() {
+  let x = ox; const y = 52;
+  noStroke(); textAlign(LEFT, BASELINE); textStyle(NORMAL); textSize(22);
+  TERMS.forEach((t, i) => {
+    const done = i < step, next = i === step;
+    const full = (t.op ? t.op + ' ' : '') + t.label;
+    const fw = textWidth(full);
+    let shown = full;
+    if (i === 1 || i === 2) {
+      if (step < i) { x += fw + 14; return; }                 // still blank
+      shown = full.slice(0, floor(constrain((millis() - termAt[i]) / 55, 0, full.length)));
+    }
+    const col = done ? INK : next ? MID : FAINT;
+    fill(col);
+    text(shown, x, y);
+    if (next && shown.length === full.length) {
+      const lx = x + (t.op ? textWidth(t.op + ' ') : 0);
+      stroke(MID); strokeWeight(1); line(lx, y + 7, x + fw, y + 7); noStroke();
+    }
+    x += fw + 14;
+  });
+  // the library opens only once the formula is complete
+  const done = step >= 4;
+  libBtn.classList.toggle('show', done && !libOpen);
+  if (done) { libBtn.style.left = (ox + cols * U - libBtn.offsetWidth) + 'px'; libBtn.style.top = (y - 18) + 'px'; }
+  textSize(10); fill(MID); textAlign(RIGHT, BASELINE);
+  text(done ? 'Click the grid to begin again' : 'Click anywhere', ox + cols * U - (done ? libBtn.offsetWidth + 16 : 0), y);
+}
+
+// =====================================================================
+// LIBRARY  (opens after the formula is complete)
+// =====================================================================
+const LIB_FILES = [];
+for (let i = 1; i <= 76; i++) LIB_FILES.push('L' + i + (i === 28 ? '.gif' : i === 76 ? '.png' : '.jpg'));
+const HUMAN_FILES = Object.keys(VALUES).map(w => w + '.png');
+const DEFAULT_FILES = Object.values(DEFAULT_LIB).filter(Boolean);
+const ALL_FILES = HUMAN_FILES.concat(LIB_FILES, DEFAULT_FILES);
+
+// CLIP's own image set: score and original title for each word's #1 result
+const DEFAULT_SCORE = {
+  authority: 0.292, control: 0.284, legitimacy: 0.289, institution: 0.306,
+  evidence: 0.313, proof: 0.274, testimony: 0.274, fact: 0.282,
+  doubt: 0.271, hesitation: 0.281, skepticism: 0.274, ambiguity: 0.285,
+  respect: 0.274, recognition: 0.319, integrity: 0.335, commitment: 0.274
+};
+const DEFAULT_TITLE = {
+  authority: 'Redeeming Power: Understanding Authority and Abuse in the Church – eBook',
+  control: 'Caution Sign About Gun Control',
+  legitimacy: 'What does L&D mean? It stands for Landing And Deceleration',
+  institution: 'The Imperial Lodge in Jammu',
+  evidence: 'Window Scene – Evidence FAIL',
+  proof: 'Call of Duty Mobile VS Call of Duty Black Ops 3 COMPARISON',
+  testimony: "Preacher Lawson performs on Judge Cuts night of America's Got Talent 2017",
+  fact: 'Love Sms Quotes Hindi शायरी Lines',
+  doubt: 'Portrait Of A Girl Holding Paper And Making Face On Green Background – stock photo',
+  hesitation: 'On the contrary, if you get stuck up at a question, you give least attention or no attention to rest of the recording, as a result of which you cannot answer rest of the questions.',
+  skepticism: 'lifestyle, business and people concept: Businessman stressed pressure headache worry isolated on grey background',
+  ambiguity: 'uncertainty quote anxiety ocd',
+  respect: 'Cristiano Ronaldo Memes – fans react best memes after real madrid beat barcelona in the el clasico',
+  recognition: 'printable certificate of recognition templates free certificate of recognition template beepmunk',
+  integrity: 'text on the wall or paper, integrity – stock photo',
+  commitment: '"You will always be fond of me. I represent to you all the sins you never had the courage to commit." ~Oscar Wilde'
+};
+const DEFAULT_WORD = {};
+for (const w in DEFAULT_LIB) if (DEFAULT_LIB[w]) DEFAULT_WORD[DEFAULT_LIB[w]] = w;
+
+let libOpen = false, libWord = null, tiles = {}, libBuilt = false;
+const $ = s => document.querySelector(s);
+
+function buildLibrary() {
+  if (libBuilt) return;
+  libBuilt = true;
+  const lib = document.createElement('div'); lib.id = 'lib';
+  lib.innerHTML = `
+    <div id="libBar"></div>
+    <div id="libHead"></div>
+    <div id="stage"><div id="gridbg"></div><svg id="frames"></svg><div id="pxl"></div></div>`;
+  document.body.appendChild(lib);
+  const tip = document.createElement('div'); tip.id = 'tip'; document.body.appendChild(tip);
+
+  // word selector, in formula order
+  const bar = $('#libBar');
+  TERMS.forEach(t => {
+    const g = document.createElement('div'); g.className = 'grp';
+    if (t.op) g.innerHTML = `<span class="op">${t.op}</span>`;
+    groupWords(t.g).forEach(i => {
+      const w = DATA.words[i];
+      const b = document.createElement('button');
+      b.textContent = w === t.g ? w.toUpperCase() : w;
+      if (w === t.g) b.className = 'theme';
+      b.dataset.w = w;
+      b.onclick = () => selectWord(libWord === w ? null : w);
+      g.appendChild(b);
+    });
+    bar.appendChild(g);
+  });
+  const right = document.createElement('div'); right.className = 'right';
+  right.innerHTML = '<button id="libAll">ALL</button><button id="libBack">← BACK</button>';
+  bar.appendChild(right);
+  $('#libAll').onclick = () => selectWord(null);
+  $('#libBack').onclick = closeLibrary;
+
+  // one tile per image
+  const stage = $('#stage');
+  ALL_FILES.forEach(f => {
+    const d = document.createElement('div'); d.className = 'tile';
+    const im = document.createElement('img'); im.className = 'im'; im.src = filePath(f); im.loading = 'lazy';
+    if (/\.gif$/.test(f)) im.onload = () => {        // keep only the first frame of a gif
+      try {
+        const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+        c.getContext('2d').drawImage(im, 0, 0); im.onload = null; im.src = c.toDataURL();
+      } catch (e) {}
+    };
+    const bd = document.createElement('div'); bd.className = 'badge';
+    const cap = document.createElement('div'); cap.className = 'cap';
+    const cv = document.createElement('div'); cv.className = 'cv';
+    d.append(im, cv, bd, cap);
+    d.onmousemove = e => showTip(f, e);
+    d.onmouseleave = hideTip;
+    stage.appendChild(d);
+    tiles[f] = { el: d, cap, bd, cv, im };
+  });
+}
+
+// ---------- pixel transition ----------
+// The final map breaks apart: every pixel spreads out into a larger grid,
+// the images grow inside that grid at random places, and the pixels left over
+// shrink into the grid's "+" marks. Going back plays it in reverse.
+let busy = false, pixels = [], grid = null, gridLayout = {};
+const GAP = 4;                                // gap inside a grid cell
+const T_FADE = 450, T_SPREAD = 900, T_FLY = 800, T_GROW = 600, T_IMG = 700;
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = () => Math.random();
+
+// every visible cell of the final map, with its colour and distance from the centre
+function collectPixels() {
+  const pd = pixelDensity(), ctx = drawingContext, now = millis();
+  const cells = [];
+  units.forEach(u => {
+    if (u.kind === 'trace' || (u.die >= 0 && now > u.die) || now < u.born) return;
+    for (let k = 0; k < u.len; k++) cells.push({ x: ox + (u.gx + k) * U, y: oy + u.gy * U, u, word: u.kind === 'word' });
+  });
+  cells.forEach(c => {
+    if (c.word) { c.color = c.u.g === 'doubt' ? MID : INK; return; }
+    try {
+      const d = ctx.getImageData(Math.round((c.x + U / 2) * pd), Math.round((c.y + U / 2) * pd), 1, 1).data;
+      c.color = `rgb(${d[0]},${d[1]},${d[2]})`;
+    } catch (e) { c.color = INK; }
+  });
+  const cx = cells.reduce((s, c) => s + c.x, 0) / (cells.length || 1);
+  const cy = cells.reduce((s, c) => s + c.y, 0) / (cells.length || 1);
+  let dmax = 1;
+  cells.forEach(c => { c.d = Math.hypot(c.x - cx, (c.y - cy) * 1.6); dmax = Math.max(dmax, c.d); });
+  cells.forEach(c => c.k = 1 - c.d / dmax);   // 0 = outermost, 1 = centre
+  return { cells, cx, cy };
+}
+
+// the larger grid: cell size chosen so the whole corpus fits on one screen
+function makeGrid() {
+  const st = $('#stage').getBoundingClientRect();
+  const W = stageWidth();
+  const H = Math.max(360, window.innerHeight - st.top - 36);
+  const C = Math.round(Math.max(24, Math.min(42, Math.sqrt(W * H / 1150))));
+  return { C, cols: Math.floor(W / C), rows: Math.floor(H / C) };
+}
+
+// random, non-overlapping blocks of 2×2 up to 4×3 cells, one per image
+function makeLayout(g) {
+  const occ = Array.from({ length: g.rows }, () => new Array(g.cols).fill(false));
+  const free = (c, r, w, h) => {
+    if (c < 0 || r < 0 || c + w > g.cols || r + h > g.rows) return false;
+    for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) if (occ[y][x]) return false;
+    return true;
+  };
+  const take = (c, r, w, h) => { for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) occ[y][x] = true; };
+  const SPANS = [[2,2],[2,2],[2,2],[3,2],[3,2],[2,3],[2,3],[3,3],[3,3],[4,3],[3,4]];
+  const out = {};
+  order.forEach(f => {
+    let s = SPANS[Math.floor(rnd() * SPANS.length)], done = false;
+    for (const span of [s, [3,2], [2,3], [2,2]]) {
+      for (let tries = 0; tries < 260 && !done; tries++) {
+        const c = Math.floor(rnd() * (g.cols - span[0] + 1)), r = Math.floor(rnd() * (g.rows - span[1] + 1));
+        if (free(c, r, span[0], span[1])) { take(c, r, span[0], span[1]); out[f] = { c, r, w: span[0], h: span[1] }; done = true; }
+      }
+      if (done) break;
+    }
+    if (!done) {                                  // grid is full: extend it downward
+      const r = g.rows; g.rows += 2; occ.push(new Array(g.cols).fill(false), new Array(g.cols).fill(false));
+      let c = 0; while (c < g.cols - 1 && occ[r][c]) c++;
+      take(c, r, 2, 2); out[f] = { c, r, w: 2, h: 2 };
+    }
+  });
+  return out;
+}
+
+const cellRect = (g, c, r, w = 1, h = 1) => ({ x: c * g.C + GAP / 2, y: r * g.C + GAP / 2, w: w * g.C - GAP, h: h * g.C - GAP });
+
+function setGridBackground(g) {
+  const C = g.C, s = 3.5, m = C / 2;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${C}' height='${C}'><path d='M${m - s} ${m}H${m + s}M${m} ${m - s}V${m + s}' stroke='%23cfcdc7' stroke-width='1'/></svg>`;
+  const bg = $('#gridbg');
+  bg.style.backgroundImage = `url("data:image/svg+xml;utf8,${svg}")`;
+  bg.style.backgroundSize = `${C}px ${C}px`;
+  bg.style.backgroundPosition = `${-m}px ${-m}px`;     // a "+" at every cell corner
+  bg.style.width = g.cols * C + 'px'; bg.style.height = g.rows * C + 'px';
+}
+
+function pxLayer() { return $('#pxl'); }
+
+function makePixelDiv(c) {
+  const d = document.createElement('div'); d.className = 'px';
+  d.style.background = c.color;
+  pxLayer().appendChild(d);
+  return d;
+}
+
+function pos(el, x, y, w, h, extra = {}) {
+  el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px';
+  for (const k in extra) el.style[k] = extra[k];
+}
+
+function instant(el, fn) { el.style.transition = 'none'; fn(); void el.offsetWidth; el.style.transition = ''; }
+
+const T_UNIFY = 320, T_JOIN = 560, T_REVEAL = 900;
+const JOIN_TR = 'left .45s cubic-bezier(.4,0,.2,1), top .45s cubic-bezier(.4,0,.2,1), width .45s cubic-bezier(.4,0,.2,1), height .45s cubic-bezier(.4,0,.2,1), opacity .3s, background-color .32s';
+const TONE = '#111111';
+const EASE_REVEAL = 'cubic-bezier(.45,0,.2,1)';
+
+function ownerMap() {
+  const owner = {};
+  for (const f in gridLayout) {
+    const L = gridLayout[f];
+    for (let y = L.r; y < L.r + L.h; y++) for (let x = L.c; x < L.c + L.w; x++) owner[x + ',' + y] = f;
+  }
+  return owner;
+}
+
+// one cell of a block, drawn edge to edge so neighbouring cells join without a gap
+function joinedRect(L, c, r) {
+  const x0 = c * grid.C, y0 = r * grid.C;
+  const x = c === L.c ? x0 + GAP / 2 : x0, y = r === L.r ? y0 + GAP / 2 : y0;
+  const x1 = c === L.c + L.w - 1 ? x0 + grid.C - GAP / 2 : x0 + grid.C;
+  const y1 = r === L.r + L.h - 1 ? y0 + grid.C - GAP / 2 : y0 + grid.C;
+  return { x, y, w: x1 - x, h: y1 - y };
+}
+
+// pixels -> one tone -> one solid block -> the image fades in on top
+function assemble(f, own) {
+  const L = gridLayout[f], t = tiles[f];
+  const have = new Set(own.map(p => p.cell[0] + ',' + p.cell[1]));
+  const block = own.map(p => ({ el: p.el, c: p.cell[0], r: p.cell[1] }));
+  // the cells no pixel landed on grow out of their own "+"
+  for (let r = L.r; r < L.r + L.h; r++) for (let c = L.c; c < L.c + L.w; c++) {
+    if (have.has(c + ',' + r)) continue;
+    const el = makePixelDiv({ color: TONE });
+    const R = cellRect(grid, c, r);
+    instant(el, () => pos(el, R.x - GAP / 2, R.y - GAP / 2, 0, 0, { opacity: 1 }));
+    block.push({ el, c, r, extra: true });
+  }
+  // a. one tone
+  block.forEach(b => { b.el.style.transitionDelay = '0ms'; b.el.style.background = TONE; });
+  // b. join into the image's size
+  setTimeout(() => block.forEach(b => {
+    const J = joinedRect(L, b.c, b.r);
+    b.el.style.transition = JOIN_TR;
+    pos(b.el, J.x, J.y, J.w, J.h, { opacity: 1 });
+  }), T_UNIFY);
+  // c. the image fades in where it stands
+  setTimeout(() => {
+    t.el.style.transition = `opacity ${T_REVEAL}ms ${EASE_REVEAL}`;
+    t.el.classList.remove('off');
+  }, T_UNIFY + T_JOIN);
+  setTimeout(() => { block.forEach(b => b.el.remove()); t.el.style.transition = ''; }, T_UNIFY + T_JOIN + T_REVEAL + 50);
+}
+
+// the reverse: the image fades out over a solid block, which then splits back into pixels
+function disassemble(f, own) {
+  const L = gridLayout[f], t = tiles[f];
+  const have = new Set(own.map(p => p.cell[0] + ',' + p.cell[1]));
+  const block = own.map(p => ({ p, el: p.el, c: p.cell[0], r: p.cell[1] }));
+  for (let r = L.r; r < L.r + L.h; r++) for (let c = L.c; c < L.c + L.w; c++) {
+    if (have.has(c + ',' + r)) continue;
+    block.push({ el: makePixelDiv({ color: TONE }), c, r, extra: true });
+  }
+  block.forEach(b => instant(b.el, () => {
+    const J = joinedRect(L, b.c, b.r);
+    pos(b.el, J.x, J.y, J.w, J.h, { opacity: 1, background: TONE });
+  }));
+  t.el.style.transition = `opacity ${T_REVEAL * 0.7}ms ${EASE_REVEAL}`;
+  t.el.classList.add('off');
+  setTimeout(() => block.forEach(b => {
+    const R = cellRect(grid, b.c, b.r);
+    b.el.style.transition = JOIN_TR;
+    setTimeout(() => { if (!b.extra) b.el.style.transition = ''; }, 500);
+    if (b.extra) { pos(b.el, R.x - GAP / 2, R.y - GAP / 2, 0, 0); setTimeout(() => b.el.remove(), 900); }
+    else { pos(b.el, R.x, R.y, R.w, R.h); b.el.style.background = b.p.c.color; }
+  }), T_REVEAL * 0.7);
+  setTimeout(() => { t.el.style.transition = ''; }, T_REVEAL * 0.7 + 50);
+}
+
+async function openLibrary() {
+  if (busy) return;
+  busy = true;
+  buildLibrary();
+  const map = collectPixels();
+  libOpen = true; noLoop(); cursor(ARROW);
+  libBtn.classList.remove('show');
+  const lib = $('#lib'), stage = $('#stage');
+  lib.classList.add('open', 'intro');
+  lib.scrollTop = 0;
+  libWord = null;
+  document.querySelectorAll('#libBar button[data-w]').forEach(b => b.classList.remove('on'));
+  drawFrames('');
+  $('#libHead').innerHTML = `<span class="w">Collected</span>
+    <span class="s">${HUMAN_FILES.length + LIB_FILES.length} images I collected · ${DEFAULT_FILES.length} the machine found on its own · shuffled</span>`;
+
+  // new random layout every time
+  shuffleOrder();
+  grid = makeGrid();
+  gridLayout = makeLayout(grid);
+  setGridBackground(grid);
+  stage.style.height = grid.rows * grid.C + 'px';
+  $('#gridbg').classList.remove('show');
+  ALL_FILES.forEach(f => instant(tiles[f].el, () => { tiles[f].el.classList.add('off', 'pre'); tiles[f].el.classList.remove('cap-on'); }));
+
+  // 1. pixels sit exactly on the map; word blocks lose their text as the map fades
+  const sr = stage.getBoundingClientRect();
+  pxLayer().innerHTML = '';
+  pixels = map.cells.map(c => {
+    const el = makePixelDiv(c);
+    instant(el, () => pos(el, c.x - sr.left, c.y - sr.top, U, U, { opacity: c.word ? 0 : 1 }));
+    return { c, el, sx: c.x - sr.left, sy: c.y - sr.top };
+  });
+  void stage.offsetWidth;
+  pixels.forEach(p => { if (p.c.word) p.el.style.opacity = 1; });
+  select('canvas').elt.style.opacity = 0;
+  await sleep(T_FADE);
+
+  // 2. the map spreads into the larger grid: outside first, centre last
+  const xs = pixels.map(p => p.sx), ys = pixels.map(p => p.sy);
+  const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+  const taken = new Set();
+  const nearestFree = (c, r) => {
+    for (let rad = 0; rad < 40; rad++)
+      for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
+        const cc = c + dx, rr = r + dy;
+        if (cc < 0 || rr < 0 || cc >= grid.cols || rr >= grid.rows || taken.has(cc + ',' + rr)) continue;
+        return [cc, rr];
+      }
+    return [c, r];
+  };
+  pixels
+    .slice().sort((a, b) => a.c.k - b.c.k)
+    .forEach(p => {
+      const nx = (p.sx - bx0) / Math.max(1, bx1 - bx0), ny = (p.sy - by0) / Math.max(1, by1 - by0);
+      const jitter = () => (rnd() - 0.5) * 1.6;
+      const c0 = Math.round(nx * (grid.cols - 1) + jitter()), r0 = Math.round(ny * (grid.rows - 1) + jitter());
+      const [c, r] = nearestFree(Math.max(0, Math.min(grid.cols - 1, c0)), Math.max(0, Math.min(grid.rows - 1, r0)));
+      taken.add(c + ',' + r);
+      p.cell = [c, r];
+      const R = cellRect(grid, c, r);
+      p.el.style.transitionDelay = (p.c.k * T_SPREAD) + 'ms';
+      pos(p.el, R.x, R.y, R.w, R.h);
+    });
+  await sleep(T_SPREAD + T_FLY);
+
+  // 3. each image's block: its pixels turn one tone, fill the block edge to edge, then the image fades in
+  $('#gridbg').classList.add('show');
+  const owner = ownerMap();
+  const byImg = {};
+  pixels.forEach(p => {
+    const f = owner[p.cell[0] + ',' + p.cell[1]];
+    if (f) (byImg[f] = byImg[f] || []).push(p);
+    else {                                       // leftovers shrink into the "+" at the cell corner
+      const R = cellRect(grid, p.cell[0], p.cell[1]);
+      p.el.style.transitionDelay = (rnd() * T_GROW) + 'ms';
+      pos(p.el, R.x - GAP / 2, R.y - GAP / 2, 0, 0, { opacity: 0 });
+    }
+  });
+  order.forEach(f => {
+    const t = tiles[f], L = gridLayout[f], R = cellRect(grid, L.c, L.r, L.w, L.h);
+    instant(t.el, () => { place(f, R.x, R.y, R.w, false, '', '', R.h); t.el.classList.remove('pre'); });
+    setTimeout(() => assemble(f, byImg[f] || []), rnd() * T_GROW);
+  });
+  await sleep(T_GROW + T_UNIFY + T_JOIN + T_REVEAL + 150);
+
+  // 4. the page settles
+  ALL_FILES.forEach(f => { tiles[f].el.style.transitionDelay = ''; });
+  pxLayer().innerHTML = '';
+  lib.classList.remove('intro');
+  busy = false;
+}
+
+async function closeLibrary() {
+  if (busy) return;
+  busy = true; hideTip();
+  const lib = $('#lib'), stage = $('#stage');
+  lib.scrollTop = 0;
+  const wasWord = !!libWord;
+  if (wasWord) {
+    libWord = null;
+    document.querySelectorAll('#libBar button[data-w]').forEach(b => b.classList.remove('on'));
+    drawFrames('');
+  }
+  lib.classList.add('intro');
+
+  // 1. images fold back into pixels
+  if (wasWord) { layoutAll(); await sleep(950); }
+  $('#gridbg').classList.remove('show');
+  ALL_FILES.forEach(f => tiles[f].el.classList.remove('cap-on'));
+  const sr = stage.getBoundingClientRect();
+  const owner = ownerMap();
+  pxLayer().innerHTML = '';
+  const byImg = {};
+  pixels.forEach(p => {
+    p.el = makePixelDiv(p.c);
+    const f = owner[p.cell[0] + ',' + p.cell[1]];
+    if (f) (byImg[f] = byImg[f] || []).push(p);
+    else {
+      const R = cellRect(grid, p.cell[0], p.cell[1]);
+      instant(p.el, () => pos(p.el, R.x - GAP / 2, R.y - GAP / 2, 0, 0, { opacity: 0 }));
+      p.el.style.transitionDelay = (rnd() * T_GROW) + 'ms';
+      pos(p.el, R.x, R.y, R.w, R.h, { opacity: 1 });
+    }
+  });
+  order.forEach(f => setTimeout(() => disassemble(f, byImg[f] || []), rnd() * T_GROW));
+  await sleep(T_GROW + T_REVEAL * 0.7 + T_JOIN + 300);
+
+  // 2. the grid gathers back into the map: centre first, outside last
+  pixels.forEach(p => {
+    p.el.style.transitionDelay = ((1 - p.c.k) * T_SPREAD) + 'ms';
+    pos(p.el, p.c.x - sr.left, p.c.y - sr.top, U, U);
+  });
+  await sleep(T_SPREAD + T_FLY);
+
+  // 3. the map takes over again
+  select('canvas').elt.style.opacity = 1;
+  pixels.forEach(p => { p.el.style.transitionDelay = '0ms'; p.el.style.opacity = 0; });
+  await sleep(600);
+  pxLayer().innerHTML = '';
+  lib.classList.remove('open', 'intro');
+  ALL_FILES.forEach(f => { tiles[f].el.style.transitionDelay = ''; });
+  libOpen = false; busy = false;
+  loop();
+}
+
+let order = [];
+function shuffleOrder() {
+  order = ALL_FILES.slice();
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+}
+
+function stageWidth() { return Math.max(640, window.innerWidth - 96); }
+
+function place(f, x, y, s, show, capHTML = '', badge = '', h = s) {
+  const t = tiles[f];
+  t.el.style.left = x + 'px'; t.el.style.top = y + 'px'; t.el.style.width = s + 'px';
+  t.im.style.height = h + 'px';
+  t.el.classList.toggle('off', !show);
+  t.el.classList.toggle('cap-on', !!capHTML);
+  t.cap.innerHTML = capHTML;
+  t.bd.textContent = badge; t.bd.style.display = badge ? 'block' : 'none';
+}
+
+function selectWord(w) {
+  if (busy) return;
+  libWord = w;
+  document.querySelectorAll('#libBar button[data-w]').forEach(b => b.classList.toggle('on', b.dataset.w === w));
+  hideTip();
+  if (!w) layoutAll(); else layoutWord(w);
+}
+
+// every image in the corpus, at its random place in the grid
+function layoutAll() {
+  ALL_FILES.forEach(f => tiles[f].el.classList.remove('pre'));
+  order.forEach(f => {
+    const L = gridLayout[f], R = cellRect(grid, L.c, L.r, L.w, L.h);
+    place(f, R.x, R.y, R.w, true, '', '', R.h);
+  });
+  $('#stage').style.height = grid.rows * grid.C + 'px';
+  $('#gridbg').classList.add('show');
+  $('#libHead').innerHTML = `<span class="w">Collected</span>
+    <span class="s">${HUMAN_FILES.length + LIB_FILES.length} images I collected · ${DEFAULT_FILES.length} the machine found on its own · shuffled</span>`;
+  drawFrames('');
+}
+
+// one word: CLIP top 12, the human pick, and CLIP's own #1
+function layoutWord(w) {
+  $('#gridbg').classList.remove('show');
+  const W = stageWidth(), g = 14, p = 16, L = 40, cap = 36, gapR = 120;
+  const s = Math.max(90, Math.min(170, (W - gapR - 4 * p - 3 * g) / 5));
+  const ranks = RANKING[w], human = w + '.png', hr = HUMAN_RANK[w];
+  const dflt = DEFAULT_LIB[w];
+  const show = new Set(ranks.map(r => r[0]).concat([human], dflt ? [dflt] : []));
+
+  ALL_FILES.forEach(f => { if (!show.has(f)) place(f, parseFloat(tiles[f].el.style.left) || 0, parseFloat(tiles[f].el.style.top) || 0, parseFloat(tiles[f].el.style.width) || s, false); });
+
+  // corpus top 12
+  const cw = 2 * p + 4 * s + 3 * g;
+  const ch = L + p + 3 * (s + cap) + 2 * g + p;
+  const pos = {};
+  ranks.forEach((r, i) => {
+    const x = p + (i % 4) * (s + g), y = L + p + Math.floor(i / 4) * (s + cap + g);
+    pos[r[0]] = [x, y];
+    const isH = r[0] === human;
+    const badge = isH ? 'I CHOSE' : SAME_AS[r[0]] === w ? 'SAME IMAGE' : '';
+    place(r[0], x, y, s, true, `<b>#${i + 1}</b>${r[1].toFixed(3)}<div class="fn">${r[0]}</div>`, badge);
+  });
+
+  // right column
+  const x1 = cw + gapR;
+  const hb = L + p + s + cap + p;                 // height of a single-image block
+  let human_y, frames = '';
+  const top1 = ranks[0][1];
+
+  if (hr) {
+    // the human pick is inside the top 12: frame it where it sits, and lead out to its label
+    const [tx, ty] = pos[human];
+    const fx = tx - 9, fy = ty - 9, fw = s + 18, fh = s + cap + 14;
+    frames += openRect(fx, fy, fw, fh, 'bottom');
+    const ly = 24;
+    // leader runs up from the frame, above the corpus, then across to the label
+    frames += `<polyline class="f" points="${fx + fw},${fy + 20} ${fx + fw},-18 ${x1 - 40},-18 ${x1 - 40},${ly + 6} ${x1 - 8},${ly + 6}"/>`;
+    frames += `<text class="lab" x="${x1}" y="${ly + 10}">I CHOSE</text>`;
+    frames += `<text class="sub" x="${x1}" y="${ly + 28}">the machine put it at #${hr}</text>`;
+    frames += `<text class="sub" x="${x1}" y="${ly + 42}">${hr === 1 ? 'mine = the machine’s first choice' : 'mine ≈ the machine’s first choice'}</text>`;
+    human_y = 70;
+  } else {
+    // outside the top 12: its own block, joined to the corpus by a dashed line
+    const hx = x1, hy = 0;
+    place(human, hx + p, hy + L + p, s, true,
+      `<b>12+</b>${VALUES[w].toFixed(3)}<div class="fn">${human}</div>`, 'I CHOSE');
+    frames += openRect(hx, hy, 2 * p + s, hb, 'right');
+    frames += `<text class="lab" x="${hx + p}" y="${hy + 24}">I CHOSE</text>`;
+    const my = hy + L + p + s / 2;
+    frames += `<line class="d" x1="${cw}" y1="${my}" x2="${hx}" y2="${my}"/>`;
+    frames += `<text class="sub" x="${cw + 10}" y="${my - 8}">outside the machine’s 12</text>`;
+    frames += `<text class="sub" x="${cw + 10}" y="${my + 16}">≈ ${(top1 - VALUES[w]).toFixed(3)} apart</text>`;
+    human_y = hb;
+  }
+
+  // CLIP's own image set
+  const dy = human_y + 60;
+  if (dflt) {
+    place(dflt, x1 + p, dy + L + p, s, true,
+      `<b>${DEFAULT_SCORE[w].toFixed(3)}</b><div class="fn">found on its own</div>`, 'MACHINE');
+    frames += openRect(x1, dy, 2 * p + s, hb, 'left');
+    frames += `<text class="lab" x="${x1 + p}" y="${dy + 24}">THE MACHINE, ON ITS OWN</text>`;
+  }
+
+  // corpus frame and dashed guides across the page
+  frames += openRect(0, 0, cw, ch, 'right');
+  frames += `<text class="lab" x="${p}" y="24">THE MACHINE CHOSE</text>`;
+  frames += `<text class="sub" x="${p}" y="40">12 of the ${HUMAN_FILES.length + LIB_FILES.length} I collected</text>`;
+  const H = Math.max(ch, dy + hb) + 40;
+  frames += `<line class="d" x1="-30" y1="${ch + 22}" x2="${Math.max(W, x1 + 2 * p + s) + 30}" y2="${ch + 22}"/>`;
+  frames += `<line class="d" x1="${cw - 60}" y1="${dy + hb / 2}" x2="${Math.max(W, x1 + 2 * p + s) + 30}" y2="${dy + hb / 2}"/>`;
+
+  $('#stage').style.height = H + 'px';
+  const grp = DATA.group[idx[w]];
+  const rel = THEME_SIM[w];
+  $('#libHead').innerHTML = `<span class="w">${w}</span>
+    <span class="s">${grp === w ? '' : 'close to <i>' + grp + '</i>'}</span>`;
+  drawFrames(frames);
+}
+
+// a frame with one side partly left open
+function openRect(x, y, w, h, open) {
+  const k = 0.42;     // share of the open side that is left blank
+  const segs = {
+    top: [[x, y, x + w, y]], right: [[x + w, y, x + w, y + h]],
+    bottom: [[x + w, y + h, x, y + h]], left: [[x, y + h, x, y]]
+  };
+  const [ax, ay, bx, by] = segs[open][0];
+  segs[open] = [[ax, ay, ax + (bx - ax) * (1 - k), ay + (by - ay) * (1 - k)]];
+  return Object.values(segs).flat().map(([a, b, c, d]) => `<line class="f" x1="${a}" y1="${b}" x2="${c}" y2="${d}"/>`).join('');
+}
+
+function drawFrames(svg) {
+  const el = $('#frames');
+  el.setAttribute('width', 10); el.setAttribute('height', 10);
+  el.innerHTML = `<g>${svg}</g>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.querySelector('g').classList.add('show')));
+}
+
+// ---------- tooltip ----------
+function rich(s) { return s.replace(/\*(.+?)\*/g, '<i>$1</i>'); }
+function topList(f) {
+  const out = [];
+  for (const w of DATA.words) {
+    const i = (RANKING[w] || []).findIndex(r => r[0] === f);
+    if (i >= 0) out.push(w + ' #' + (i + 1));
+  }
+  return out;
+}
+
+function showTip(f, e) {
+  const tip = $('#tip');
+  let h = '';
+  const hw = HUMAN_FILES.includes(f) ? f.replace('.png', '') : null;
+  const dw = DEFAULT_WORD[f];
+  if (hw) {
+    const rel = THEME_SIM[hw], hr = HUMAN_RANK[hw];
+    const cr = CREDITS[hw] || [];
+    h += `<div class="r"><span class="tag">I CHOSE</span><span class="m" style="font-size:14px">${hw}</span></div>`;
+    if (rel !== undefined) h += `<div class="r m"><span class="g">close to</span> <i>${DATA.group[idx[hw]]}</i></div>`;
+    h += `<div class="r"><span class="big">${VALUES[hw].toFixed(3)}</span> <span class="m g">image match</span>
+          <span class="m" style="float:right;font-weight:bold">${hr ? 'MACHINE #' + hr : 'OUTSIDE MACHINE 12'}</span></div>`;
+    if (cr.length) h += `<div class="r">${rich(cr[0])}<div class="g">${rich(cr[1])}</div><div class="g">${rich(cr[2])}</div></div>`;
+    const d = decisionLines(hw).map(([a, b]) => `<span class="g">${a}</span><span>${b}</span>`).join('');
+    h += `<div class="r"><div class="dec">${d}</div></div>`;
+  } else if (dw) {
+    h += `<div class="r"><span class="tag">THE MACHINE, ON ITS OWN</span><span class="m" style="font-size:14px">${dw}</span></div>`;
+    h += `<div class="r"><span class="big">${DEFAULT_SCORE[dw].toFixed(3)}</span> <span class="m g">image match</span></div>`;
+    h += `<div class="r">${DEFAULT_TITLE[dw]}<div class="g m" style="margin-top:4px;font-size:9.5px">found by the machine outside my collection</div></div>`;
+  } else {
+    h += `<div class="r m" style="font-size:13px">${f}</div>`;
+    if (libWord) {
+      const i = RANKING[libWord].findIndex(r => r[0] === f);
+      if (i >= 0) h += `<div class="r"><span class="big">${RANKING[libWord][i][1].toFixed(3)}</span> <span class="m g">image match · the machine’s #${i + 1}</span></div>`;
+    }
+    if (SAME_AS[f]) h += `<div class="r m g">Same image as ${SAME_AS[f]}.png</div>`;
+  }
+  if (!dw) {
+    const tl = topList(f);
+    h += `<div class="r m g" style="font-size:9.5px">${tl.length ? 'The machine chose it for: ' + tl.join(', ') : 'The machine chose it for nothing'}</div>`;
+  }
+  tip.innerHTML = h;
+  tip.style.display = 'block';
+  const tw = 270, th = tip.offsetHeight;
+  let x = e.clientX + 18, y = e.clientY + 18;
+  if (x + tw > window.innerWidth - 8) x = e.clientX - 18 - tw;
+  if (y + th > window.innerHeight - 8) y = Math.max(8, window.innerHeight - 8 - th);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function hideTip() { const t = $('#tip'); if (t) t.style.display = 'none'; }
+
+window.addEventListener('resize', () => { if (libOpen) selectWord(libWord); });
+
+// entry button, shown once the formula is complete
+const libBtn = document.createElement('button');
+libBtn.id = 'libBtn'; libBtn.textContent = 'LIBRARY →';
+libBtn.onclick = e => { e.stopPropagation(); openLibrary(); };
+document.addEventListener('DOMContentLoaded', () => document.body.appendChild(libBtn));
+if (document.body) document.body.appendChild(libBtn);
+</script>
+</body>
+</html>
